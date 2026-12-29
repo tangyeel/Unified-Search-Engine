@@ -1,52 +1,99 @@
-# SYSTEM DOCUMENTATION: UNIFIED ENTERPRISE SEARCH ENGINE
+# TracePath — Unified Search Engine
 
-## 1.0 SYSTEM OVERVIEW
-This repository contains the source code and operational parameters for a highly concurrent, unified enterprise search architecture. The system aggregates cross-domain data across specified third-party nodes (Slack, Google Workspace, GitHub) into a singular, normalized query interface. 
+A hackathon prototype that searches across GitHub, Slack and Google Drive from one place, and explores results as a graph.
 
-The architecture strictly enforces Role-Based Access Control (RBAC) at the network level, ensuring data retrieval is constrained by the user's authenticated permission matrix.
+**Live demo:** https://eclipse-final.vercel.app
 
-## 2.0 ARCHITECTURE SPECIFICATION
+## The problem
 
-### 2.1 Core Components
-* **Frontend Client:** React.js environment utilizing asynchronous state management and Axios for localized data rendering.
-* **Backend Orchestrator:** Python 3.x environment running FastAPI over an ASGI server (Uvicorn).
-* **Authentication Layer:** OAuth 2.0 and JSON Web Token (JWT) validation protocol.
+In a company, the answer to a question can sit in a GitHub repo, a Slack thread or a Google Drive file. People search each tool separately. This project was built at the Eclipse hackathon to try one search box and a knowledge graph over these sources.
 
-### 2.2 Integration Nodes
-The system executes asynchronous query dispatching to the following external APIs:
-* Google Drive API (v3)
-* Google Docs API (v1)
-* Slack Web API
-* GitHub REST API
+## Demo
 
-## 3.0 SYSTEM EXECUTION PROTOCOL
+- Live frontend: https://eclipse-final.vercel.app
+- Backend API docs (local): http://127.0.0.1:8000/docs
 
-### 3.1 Environment Prerequisites
-Ensure the execution environment possesses the following dependencies prior to initialization:
-* Python >= 3.9
-* Node.js >= v16.x
-* Valid API credentials for Google Cloud Console, Slack Application Directory, and GitHub Developer Settings.
+## Tech Stack
 
-### 3.2 Backend Initialization
-Execute the following sub-routines to deploy the FastAPI orchestrator.
+- **Backend:** Python, FastAPI, uvicorn, httpx, Neo4j driver, python-dotenv
+- **Graph:** Neo4j, with automatic in-memory mock data fallback when Neo4j is not reachable
+- **Frontend:** React 18, Vite
+- **Deploy:** Vercel for the frontend, Docker for the backend
+- **APIs:** GitHub REST, Slack Web API, Google Drive API
+
+## Features
+
+- Search GitHub (code, repos, issues, commits, users) and configure tokens at runtime.
+- Search Slack messages, files, channels and users with user tokens.
+- Search Google Drive files, folders, shared drives, comments and revisions.
+- Unified search across GitHub, Slack and Google Drive in one request.
+- Indexed search: ingest results from live providers into a local SQLite index, then query it quickly.
+- Provider health endpoint showing which tokens are configured and reachable.
+- Knowledge graph endpoints: `/graph`, `/expert`, `/dashboard`, plus ingest from a GitHub repo or a local JSON file.
+- Frontend pages in `frontend/`: React app plus standalone HTML designs for dashboard, search results, file preview, mind map and home.
+
+## How It Works
+
+- `backend/main.py` creates the FastAPI app and registers routers for search, graph, expert, GitHub/Slack/Drive search, unified search, indexed search, provider health and ingestion.
+- `backend/services/` contains one module per source. Each calls the provider API directly through httpx and normalizes results.
+- `backend/services/graph_builder.py` writes nodes and edges to Neo4j. If Neo4j is down, it stores them in memory so demos still work.
+- `backend/db/neo4j.py` manages the driver.
+- The React frontend reads `VITE_API_BASE` (default `http://127.0.0.1:8000`) and calls the backend.
+
+## Getting Started
+
+### Backend
 
 ```bash
-git clone [https://github.com/tangyeel/unified-search-engine.git](https://github.com/tangyeel/unified-search-engine.git)
-cd unified-search-engine/backend
-
-python -m venv venv
-source venv/bin/activate
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+copy .env.example .env
+uvicorn main:app --reload --port 8000
+```
 
+Open http://127.0.0.1:8000/docs. `backend/README.md` lists every endpoint.
 
-Establish the environment variables. Construct a .env file within the /backend directory:
-SECRET_KEY=insert_jwt_secret_key_here
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-GITHUB_CLIENT_ID=insert_github_id_here
-GITHUB_CLIENT_SECRET=insert_github_secret_here
-SLACK_BOT_TOKEN=insert_slack_token_here
-GOOGLE_CREDENTIALS_JSON=insert_path_to_json_here
+### Frontend
 
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
+Set `VITE_API_BASE` to your backend URL when it is not localhost.
 
+## Project Structure
 
+```text
+backend/
+  main.py           FastAPI app and ingest endpoints
+  api/              Search, graph, expert, GitHub data routes
+  services/         GitHub, Slack, Drive, unified search, index, graph, health
+  db/               Neo4j connection
+  models/           Request and response schemas
+  sample_data.json  Demo data
+frontend/
+  tracepath_enhanced.jsx   React app
+  *.html                   HTML design prototypes
+  main.jsx, index.html, vite.config.js
+design.html         Early design file
+```
+
+## Environment Variables
+
+Backend: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `GITHUB_TOKEN`, `SLACK_TOKEN`, `SLACK_TOKENS`, `GDRIVE_TOKEN`, `GDRIVE_TOKENS`, `SKIP_NEO4J`
+
+Frontend: `VITE_API_BASE`
+
+## Highlights
+
+- Built a provider fallback design so demos work with or without Neo4j credentials.
+- Added an indexed search layer that ingests live provider results and serves faster queries.
+- Worked with three different provider APIs (GitHub, Slack, Google Drive) and normalized them into one result shape.
+
+## Status
+
+Hackathon prototype. Built for the Eclipse hackathon; the backend is a demo-quality project, not production software.
